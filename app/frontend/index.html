@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RWD Harmonization Engine MVP</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #f7f8fb; color: #1f2937; }
+    .card { background: white; padding: 16px; border-radius: 8px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    h1 { margin-top: 0; }
+    input, button, select { padding: 8px; margin: 4px 0; }
+    button { background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 6px; overflow: auto; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h1>RWD Harmonization Engine (MVP Demo)</h1>
+
+  <div class="card">
+    <h3>1) Create Project</h3>
+    <div class="row">
+      <input id="projectName" placeholder="Project name" value="Hospital Cohort Integration" />
+      <input id="projectOwner" placeholder="Owner" value="researcher@example.org" />
+      <button onclick="createProject()">Create</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2) Create Dataset</h3>
+    <div class="row">
+      <input id="datasetName" placeholder="Dataset name" value="Cohort A RNA-seq" />
+      <select id="referenceBuild"><option>hg38</option><option>hg19</option></select>
+      <button onclick="createDataset()">Add Dataset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>3) Run Harmonization</h3>
+    <button onclick="runHarmonization()">Start Job</button>
+  </div>
+
+  <div class="card">
+    <h3>Response</h3>
+    <pre id="output">Ready.</pre>
+  </div>
+
+  <script>
+    const API = "http://localhost:8000/api/v1";
+    let currentProjectId = null;
+    let currentDatasetId = null;
+
+    async function api(path, options = {}) {
+      const res = await fetch(`${API}${path}`, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      return res.json();
+    }
+
+    function show(data) {
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function createProject() {
+      const payload = {
+        name: document.getElementById("projectName").value,
+        owner: document.getElementById("projectOwner").value,
+      };
+      const data = await api("/projects", { method: "POST", body: JSON.stringify(payload) });
+      currentProjectId = data.id;
+      show(data);
+    }
+
+    async function createDataset() {
+      if (!currentProjectId) return show({ error: "Create a project first" });
+      const payload = {
+        name: document.getElementById("datasetName").value,
+        reference_build: document.getElementById("referenceBuild").value,
+      };
+      const data = await api(`/projects/${currentProjectId}/datasets`, { method: "POST", body: JSON.stringify(payload) });
+      currentDatasetId = data.id;
+      show(data);
+    }
+
+    async function runHarmonization() {
+      if (!currentProjectId || !currentDatasetId) return show({ error: "Create project and dataset first" });
+      const payload = {
+        project_id: currentProjectId,
+        dataset_ids: [currentDatasetId],
+        species: "human",
+        target_reference_build: "hg38",
+        canonical_gene_namespace: "ensembl_gene_id",
+        assay_type: "bulk_rnaseq"
+      };
+      const job = await api(`/harmonizations`, { method: "POST", body: JSON.stringify(payload) });
+      const status = await api(`/harmonizations/${job.id}`);
+      const outputs = await api(`/harmonizations/${job.id}/outputs`);
+      show({ job, status, outputs });
+    }
+  </script>
+</body>
+</html>

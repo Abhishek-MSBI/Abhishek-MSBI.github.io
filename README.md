@@ -18,3 +18,10 @@ To run the website locally:
 1. Clone this repository:
    ```bash
    git clone https://github.com/Abhirathod0007/Abhirathod0007.github.io.git
+
+
+## Architecture Blueprints
+
+- [RWD Harmonization Engine Architecture Blueprint](docs/rwd-harmonization-engine-architecture.md)
+
+- [RWD Harmonization Engine MVP App](app/README.md)
